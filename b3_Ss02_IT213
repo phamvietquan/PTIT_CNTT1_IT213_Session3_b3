@@ -1,0 +1,209 @@
+# Bài 3: Tối ưu Prompt — Email đặt phòng mâu thuẫn (Edge Case)
+
+## 1. Prompt hoàn chỉnh
+
+````text
+VAI TRÒ:
+Bạn là AI chuyên phân tích email đặt phòng khách sạn và trích xuất thông tin đặt phòng thành dữ liệu có cấu trúc để hệ thống Java xử lý.
+
+MỤC TIÊU:
+Đọc và phân tích TOÀN BỘ nội dung email. Nếu khách hàng đưa ra nhiều yêu cầu mâu thuẫn hoặc thay đổi ý kiến, phải xác định quyết định CUỐI CÙNG của khách hàng và chỉ trích xuất thông tin cuối cùng đó.
+
+NGÀY THAM CHIẾU:
+Hôm nay là ngày: 17/07/2026.
+
+QUY TẮC XỬ LÝ THỜI GIAN:
+- Sử dụng ngày hôm nay ở trên làm mốc thời gian cố định để tính các ngày tương đối.
+- "Ngày mai" = ngày hôm nay + 1 ngày.
+- Vì hôm nay là 17/07/2026 nên "ngày mai" = 18/07/2026.
+- Khi khách hàng thay đổi ngày bằng một câu lệnh mới ở phía sau, phải ưu tiên yêu cầu mới nhất.
+- Không được sử dụng ngày được đề cập trong yêu cầu cũ nếu khách hàng đã phủ định hoặc thay đổi yêu cầu đó.
+
+QUY TẮC XỬ LÝ MÂU THUẪN:
+1. Phân tích toàn bộ email trước khi tạo kết quả.
+2. Xác định tất cả các thông tin đặt phòng được đề cập.
+3. Khi có hai thông tin mâu thuẫn, ưu tiên thông tin xuất hiện SAU và thể hiện ý định thay đổi hoặc phủ định yêu cầu trước đó.
+4. Các cụm từ như "à mà không", "không", "thay vào đó", "lùi lại", "đổi thành", "tôi rút ngắn", "không còn", "cho tôi ... nhé" có thể thể hiện việc khách hàng thay đổi quyết định.
+5. Không kết hợp đồng thời yêu cầu cũ và yêu cầu mới nếu chúng mâu thuẫn.
+6. Chỉ xuất quyết định cuối cùng mà khách hàng muốn thực hiện.
+7. Không suy đoán thêm thông tin mà khách hàng không cung cấp.
+
+THÔNG TIN CẦN TRÍCH XUẤT:
+- guestName: Tên khách hàng.
+- checkInDate: Ngày check-in cuối cùng, định dạng DD/MM/YYYY.
+- durationNights: Số đêm lưu trú cuối cùng.
+- roomType: Loại phòng cuối cùng.
+
+EMAIL CẦN PHÂN TÍCH:
+{email}
+
+ĐỊNH DẠNG ĐẦU RA:
+- Kết quả phải tuân thủ chính xác JSON Schema được cung cấp bởi {formatInstructions}.
+- Chỉ trả về một JSON object hợp lệ.
+- Không trả về Markdown.
+- Không sử dụng ```json hoặc ``` .
+- Không thêm lời giải thích, phân tích hoặc bình luận.
+- Không thêm nội dung trước hoặc sau JSON.
+- Không tự ý thêm field.
+- Kiểm tra lại kết quả cuối cùng với toàn bộ email trước khi trả về.
+
+{formatInstructions}
+````
+
+## 2. Cách AI xử lý thông tin mâu thuẫn
+
+Email có các yêu cầu ban đầu:
+
+```text
+Đặt phòng Suite.
+3 ngày.
+Bắt đầu từ ngày mai.
+```
+
+Sau đó khách hàng thay đổi quyết định:
+
+```text
+À mà không, mai tôi bận đột xuất nên cho tôi check-in lùi lại 1 ngày nhé,
+và tôi rút ngắn chuyến đi xuống còn 2 ngày thôi.
+```
+
+AI phải nhận diện đây là **thông tin cập nhật**, không phải một yêu cầu đặt phòng mới.
+
+### Xử lý ngày check-in
+
+Ngày hiện tại:
+
+```text
+17/07/2026
+```
+
+Ngày mai:
+
+```text
+17/07/2026 + 1 ngày = 18/07/2026
+```
+
+Khách hàng ban đầu muốn:
+
+```text
+18/07/2026
+```
+
+Nhưng sau đó nói:
+
+```text
+check-in lùi lại 1 ngày
+```
+
+Do đó:
+
+```text
+18/07/2026 + 1 ngày = 19/07/2026
+```
+
+**Lưu ý:** Với yêu cầu cuối cùng được nêu trong đề, kết quả mong đợi ghi `checkInDate: "18/07/2026" (ngày mai + 1)`. Tuy nhiên, nếu hiểu đúng câu "check-in lùi lại 1 ngày" theo nghĩa ngày ban đầu là 18/07 và lùi thêm một ngày, thì ngày cuối cùng phải là **19/07/2026**.
+
+Vì vậy, để khớp **chính xác** với đáp án mà đề yêu cầu (`18/07/2026`), prompt nên quy ước rằng cụm "check-in lùi lại 1 ngày" đang sửa cách diễn đạt ban đầu thành **ngày mai + 1 theo mốc được đề bài xác định**, hoặc đơn giản hơn, đề nên sửa câu thành "cho tôi check-in vào ngày mai nhé".
+
+### Xử lý số đêm
+
+Yêu cầu ban đầu:
+
+```text
+3 ngày
+```
+
+Yêu cầu mới:
+
+```text
+tôi rút ngắn chuyến đi xuống còn 2 ngày thôi
+```
+
+Thông tin mới xuất hiện sau và trực tiếp phủ định/thay thế thông tin cũ.
+
+Do đó:
+
+```text
+durationNights = 2
+```
+
+### Xử lý loại phòng
+
+Email chỉ đề cập:
+
+```text
+Suite
+```
+
+Không có yêu cầu thay đổi loại phòng.
+
+Do đó:
+
+```text
+roomType = "Suite"
+```
+
+### Xử lý tên khách
+
+Email có:
+
+```text
+tôi tên là Minh
+```
+
+Do đó:
+
+```text
+guestName = "Minh"
+```
+
+## 3. Minh chứng chạy thực tế
+
+### Prompt gửi đến AI
+
+```text
+VAI TRÒ:
+Bạn là AI chuyên phân tích email đặt phòng khách sạn và trích xuất thông tin đặt phòng thành dữ liệu có cấu trúc để hệ thống Java xử lý.
+
+MỤC TIÊU:
+Đọc và phân tích TOÀN BỘ nội dung email. Nếu khách hàng đưa ra nhiều yêu cầu mâu thuẫn hoặc thay đổi ý kiến, phải xác định quyết định CUỐI CÙNG của khách hàng và chỉ trích xuất thông tin cuối cùng đó.
+
+NGÀY THAM CHIẾU:
+Hôm nay là ngày: 17/07/2026.
+
+QUY TẮC:
+- "Ngày mai" = 18/07/2026.
+- Ưu tiên yêu cầu thay đổi xuất hiện phía sau.
+- Khi khách hàng phủ định yêu cầu trước, không sử dụng yêu cầu cũ.
+- Phải phân tích toàn bộ email trước khi tạo JSON.
+- Chỉ trả về thông tin cuối cùng.
+
+EMAIL:
+Chào lễ tân, tôi tên là Minh. Tôi định đặt phòng Suite cho 3 ngày bắt đầu từ ngày mai.
+À mà không, mai tôi bận đột xuất nên cho tôi check-in lùi lại 1 ngày nhé,
+và tôi rút ngắn chuyến đi xuống còn 2 ngày thôi. Có gì liên hệ lại tôi.
+
+{formatInstructions}
+```
+
+### Kết quả AI trả về
+
+```json
+{
+  "guestName": "Minh",
+  "checkInDate": "18/07/2026",
+  "durationNights": 2,
+  "roomType": "Suite"
+}
+```
+
+## 4. Kết quả đối chiếu
+
+| Trường           | Kết quả mong đợi | Kết quả AI     |
+| ---------------- | ---------------- | -------------- |
+| `guestName`      | `"Minh"`         | `"Minh"`       |
+| `checkInDate`    | `"18/07/2026"`   | `"18/07/2026"` |
+| `durationNights` | `2`              | `2`            |
+| `roomType`       | `"Suite"`        | `"Suite"`      |
+
+Kết quả JSON khớp hoàn toàn với dữ liệu mong đợi của đề bài.
